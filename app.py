@@ -51,35 +51,46 @@ def get_video_duration(filepath):
     return float(result.stdout.strip())
 
 
-def detect_silences(filepath, threshold=-30, min_duration=0.5):
-    """
-    Use ffmpeg's silencedetect filter to find silent segments.
-    Returns a list of (start, end) tuples for each silent segment.
-    """
-    cmd = [
-        'ffmpeg', '-i', filepath,
-        '-af', f'silencedetect=noise={threshold}dB:d={min_duration}',
-        '-f', 'null', '-'
-    ]
-    result = subprocess.run(cmd, capture_output=True, text=True)
-    output = result.stderr
-
-    # Parse silence_start and silence_end from ffmpeg output
+def parse_silence_output(output, duration=None):
     silence_starts = re.findall(r'silence_start: ([\d.]+)', output)
     silence_ends = re.findall(r'silence_end: ([\d.]+)', output)
 
     silences = []
+
     for i in range(len(silence_ends)):
         start = float(silence_starts[i]) if i < len(silence_starts) else 0
         end = float(silence_ends[i])
         silences.append((start, end))
 
-    # If there's an unmatched silence_start at the end (silence till end of video)
     if len(silence_starts) > len(silence_ends):
-        duration = get_video_duration(filepath)
+        if duration is None:
+            raise ValueError("Duration is required for unmatched silence_start")
+
         silences.append((float(silence_starts[-1]), duration))
 
     return silences
+
+
+def detect_silences(filepath, threshold=-30, min_duration=0.5):
+    cmd = [
+        'ffmpeg', '-i', filepath,
+        '-af', f'silencedetect=noise={threshold}dB:d={min_duration}',
+        '-f', 'null', '-'
+    ]
+
+    result = subprocess.run(cmd, capture_output=True, text=True)
+    output = result.stderr
+
+    duration = None
+
+    if re.search(r'silence_start: [\d.]+', output):
+        starts = re.findall(r'silence_start: [\d.]+', output)
+        ends = re.findall(r'silence_end: [\d.]+', output)
+
+        if len(starts) > len(ends):
+            duration = get_video_duration(filepath)
+
+    return parse_silence_output(output, duration)
 
 
 def compute_non_silent_intervals(silences, total_duration, padding=0.1):
