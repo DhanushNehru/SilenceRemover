@@ -116,3 +116,27 @@ Contributions are welcome. Check the [open issues](https://github.com/DhanushNeh
 ## License
 
 Released under the [Apache License 2.0](LICENSE).
+
+## Upload size limit
+
+The maximum request size defaults to 500 MiB, including the video and
+multipart form fields. Oversized uploads receive HTTP 413 with a JSON
+error, which is displayed in the UI.
+
+Set `MAX_UPLOAD_MB` to a positive integer before starting the app.
+The value is measured in MiB (1 MiB = 1,048,576 bytes).
+
+PowerShell:
+
+```powershell
+$env:MAX_UPLOAD_MB = "100"
+python app.py
+```
+
+macOS / Linux:
+
+```bash
+MAX_UPLOAD_MB=100 python app.py
+```
+
+Restart the app after changing the limit.
