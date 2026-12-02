@@ -112,17 +112,46 @@ curl -F "video=@talk.mp4" -F "threshold=-30" -F "min_duration=0.5" -F "padding=0
 
 Contributions are welcome. Check the [open issues](https://github.com/DhanushNehru/SilenceRemover/issues), especially those labelled `good first issue`, then fork the repo, make your change on a branch and open a pull request.
 
-### Tests
-
-With the project virtual environment active:
-
-```bash
-python -m pip install pytest
-python -m pytest
-```
-
-These tests cover silence detection output and interval calculations without invoking FFmpeg.
-
 ## License
 
 Released under the [Apache License 2.0](LICENSE).
+
+## Upload size limit
+
+The maximum request size defaults to 500 MiB, including the video and
+multipart form fields. Oversized uploads receive HTTP 413 with a JSON
+error, which is displayed in the UI.
+
+Set `MAX_UPLOAD_MB` to a positive integer before starting the app.
+The value is measured in MiB (1 MiB = 1,048,576 bytes).
+
+PowerShell:
+
+```powershell
+$env:MAX_UPLOAD_MB = "100"
+python app.py
+```
+
+macOS / Linux:
+
+```bash
+MAX_UPLOAD_MB=100 python app.py
+```
+
+Restart the app after changing the limit.
+
+## Testing
+
+Install the test dependency:
+
+```bash
+python -m pip install pytest
+```
+
+Run the regression tests:
+
+```bash
+python -m pytest tests/ -v
+```
+
+The upload tests cover invalid numeric inputs, non-finite values, parameter ranges, valid boundary values, default parameters, and early rejection of invalid requests.

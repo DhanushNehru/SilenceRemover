@@ -4,9 +4,17 @@ import uuid
 import subprocess
 import shutil
 import json
+import math
 from flask import Flask, request, render_template, send_file, jsonify
 
 app = Flask(__name__)
+
+# Maximum request size, including the uploaded file and form fields.
+max_upload_mb = int(os.environ.get('MAX_UPLOAD_MB', '500'))
+if max_upload_mb <= 0:
+    raise ValueError('MAX_UPLOAD_MB must be a positive integer')
+
+app.config['MAX_CONTENT_LENGTH'] = max_upload_mb * 1024 * 1024
 
 UPLOAD_FOLDER = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'uploads')
 OUTPUT_FOLDER = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'outputs')
@@ -14,6 +22,17 @@ TEMP_FOLDER = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'temp')
 
 for folder in [UPLOAD_FOLDER, OUTPUT_FOLDER, TEMP_FOLDER]:
     os.makedirs(folder, exist_ok=True)
+
+
+@app.errorhandler(413)
+def upload_too_large(error):
+    limit_mb = app.config['MAX_CONTENT_LENGTH'] / (1024 * 1024)
+    return jsonify({
+        'error': (
+            f'Upload too large. The maximum request size is {limit_mb:g} MiB. '
+            'Please choose a smaller video.'
+        )
+    }), 413
 
 
 @app.route('/')
@@ -33,40 +52,46 @@ def get_video_duration(filepath):
     return float(result.stdout.strip())
 
 
-def detect_silences(filepath, threshold=-30, min_duration=0.5):
-    """
-    Use ffmpeg's silencedetect filter to find silent segments.
-    Returns a list of (start, end) tuples for each silent segment.
-    """
-    cmd = [
-        'ffmpeg', '-i', filepath,
-        '-af', f'silencedetect=noise={threshold}dB:d={min_duration}',
-        '-f', 'null', '-'
-    ]
-    result = subprocess.run(cmd, capture_output=True, text=True)
-    silences = parse_silencedetect_output(result.stderr)
-    if silences and silences[-1][1] is None:
-        start, _ = silences[-1]
-        silences[-1] = (start, get_video_duration(filepath))
-    return silences
-
-
-def parse_silencedetect_output(output):
-    """Return (start, end) pairs, leaving a trailing open silence for the caller."""
+def parse_silence_output(output, duration=None):
     silence_starts = re.findall(r'silence_start: ([\d.]+)', output)
     silence_ends = re.findall(r'silence_end: ([\d.]+)', output)
 
     silences = []
+
     for i in range(len(silence_ends)):
         start = float(silence_starts[i]) if i < len(silence_starts) else 0
         end = float(silence_ends[i])
         silences.append((start, end))
 
-    # If there's an unmatched silence_start at the end (silence till end of video)
     if len(silence_starts) > len(silence_ends):
-        silences.append((float(silence_starts[-1]), None))
+        if duration is None:
+            raise ValueError("Duration is required for unmatched silence_start")
+
+        silences.append((float(silence_starts[-1]), duration))
 
     return silences
+
+
+def detect_silences(filepath, threshold=-30, min_duration=0.5):
+    cmd = [
+        'ffmpeg', '-i', filepath,
+        '-af', f'silencedetect=noise={threshold}dB:d={min_duration}',
+        '-f', 'null', '-'
+    ]
+
+    result = subprocess.run(cmd, capture_output=True, text=True)
+    output = result.stderr
+
+    duration = None
+
+    if re.search(r'silence_start: [\d.]+', output):
+        starts = re.findall(r'silence_start: [\d.]+', output)
+        ends = re.findall(r'silence_end: [\d.]+', output)
+
+        if len(starts) > len(ends):
+            duration = get_video_duration(filepath)
+
+    return parse_silence_output(output, duration)
 
 
 def compute_non_silent_intervals(silences, total_duration, padding=0.1):
@@ -177,9 +202,31 @@ def upload():
         return jsonify({'error': 'Only MP4 files are supported'}), 400
 
     # Get parameters from form
-    threshold = float(request.form.get('threshold', -30))
-    min_duration = float(request.form.get('min_duration', 0.5))
-    padding = float(request.form.get('padding', 0.1))
+    try:
+        threshold = float(request.form.get('threshold', -30))
+        min_duration = float(request.form.get('min_duration', 0.5))
+        padding = float(request.form.get('padding', 0.1))
+    except ValueError:
+        return jsonify({'error': 'Invalid numeric parameters'}), 400
+
+    # Validate that all parameters are finite
+    if not all(math.isfinite(v) for v in
+               (threshold, min_duration, padding)):
+        return jsonify({'error': 'Parameters must be finite numbers'}), 400
+
+    # Validate parameter range
+    if threshold < -90 or threshold > 0:
+        return jsonify({
+            'error': 'Threshold must be between -90 and 0 dB'
+        }), 400
+    if min_duration <= 0:
+        return jsonify({
+            'error': 'Minimum silence duration must be greater than 0'
+        }), 400
+    if padding < 0:
+        return jsonify({
+            'error': 'Padding must be non-negative'
+        }), 400
 
     # Generate unique job ID
     job_id = str(uuid.uuid4())[:8]

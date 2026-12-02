@@ -28,9 +28,9 @@ FFMPEG_LOG = """frame=   12 time=00:00:01.00
 """
 
 
-def test_parse_silencedetect_output():
-    assert app.parse_silencedetect_output(FFMPEG_LOG) == [(0, 1.25), (7.5, None)]
-    assert app.parse_silencedetect_output('frame=50 time=00:00:02.00') == []
+def test_parse_silence_output_with_ffmpeg_progress_lines():
+    assert app.parse_silence_output(FFMPEG_LOG, duration=9.0) == [(0, 1.25), (7.5, 9.0)]
+    assert app.parse_silence_output('frame=50 time=00:00:02.00') == []
 
 
 @pytest.mark.parametrize(('log', 'expected', 'probes'), [
