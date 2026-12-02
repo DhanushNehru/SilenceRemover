@@ -8,12 +8,30 @@ from flask import Flask, request, render_template, send_file, jsonify
 
 app = Flask(__name__)
 
+# Maximum request size, including the uploaded file and form fields.
+max_upload_mb = int(os.environ.get('MAX_UPLOAD_MB', '500'))
+if max_upload_mb <= 0:
+    raise ValueError('MAX_UPLOAD_MB must be a positive integer')
+
+app.config['MAX_CONTENT_LENGTH'] = max_upload_mb * 1024 * 1024
+
 UPLOAD_FOLDER = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'uploads')
 OUTPUT_FOLDER = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'outputs')
 TEMP_FOLDER = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'temp')
 
 for folder in [UPLOAD_FOLDER, OUTPUT_FOLDER, TEMP_FOLDER]:
     os.makedirs(folder, exist_ok=True)
+
+
+@app.errorhandler(413)
+def upload_too_large(error):
+    limit_mb = app.config['MAX_CONTENT_LENGTH'] / (1024 * 1024)
+    return jsonify({
+        'error': (
+            f'Upload too large. The maximum request size is {limit_mb:g} MiB. '
+            'Please choose a smaller video.'
+        )
+    }), 413
 
 
 @app.route('/')
