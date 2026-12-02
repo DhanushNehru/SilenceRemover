@@ -107,7 +107,6 @@ curl -F "video=@talk.mp4" -F "threshold=-30" -F "min_duration=0.5" -F "padding=0
 - MP4 input only.
 - Stream-copy cuts land on keyframes, so cut points can be slightly off. The re-encode fallback is slower.
 - No authentication, upload size limit or job queue, so this is built for personal or local use.
-- No automated tests yet.
 
 ## Contributing
 
@@ -140,3 +139,19 @@ MAX_UPLOAD_MB=100 python app.py
 ```
 
 Restart the app after changing the limit.
+
+## Testing
+
+Install the test dependency:
+
+```bash
+python -m pip install pytest
+```
+
+Run the regression tests:
+
+```bash
+python -m pytest tests/ -v
+```
+
+The upload tests cover invalid numeric inputs, non-finite values, parameter ranges, valid boundary values, default parameters, and early rejection of invalid requests.
