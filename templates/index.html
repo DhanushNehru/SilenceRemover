@@ -901,6 +901,8 @@
             formData.append('min_duration', minDurationSlider.value);
             formData.append('padding', paddingSlider.value);
 
+            let progressInterval;
+
             try {
                 // Upload phase
                 updateProgress('Uploading video...', 20);
@@ -934,7 +936,7 @@
                 // Start the progress animation for processing phase
                 updateProgress('Detecting silences & processing...', 45);
                 let fakeProg = 45;
-                const progressInterval = setInterval(() => {
+                progressInterval = setInterval(() => {
                     if (fakeProg < 90) {
                         fakeProg += Math.random() * 3;
                         const stage = fakeProg < 60 ? 'Detecting silences...' :
@@ -964,6 +966,7 @@
                     throw new Error(data.error || 'Unknown error');
                 }
             } catch (err) {
+                clearInterval(progressInterval);
                 progressSection.classList.remove('visible');
                 showError(err.message);
                 processBtn.disabled = false;
