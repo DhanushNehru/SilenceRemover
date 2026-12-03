@@ -155,3 +155,40 @@ python -m pytest tests/ -v
 ```
 
 The upload tests cover invalid numeric inputs, non-finite values, parameter ranges, valid boundary values, default parameters, and early rejection of invalid requests.
+
+## Run with Docker
+
+Install and start Docker Desktop, or use Docker Engine on Linux.
+The image includes FFmpeg and ffprobe and serves the app with Gunicorn.
+
+Build from the repository root:
+
+```bash
+docker build -t silence-remover:local .
+```
+
+Run the app:
+
+```bash
+docker run --rm --name silence-remover -p 5000:5000 silence-remover:local
+```
+
+Open http://localhost:5000. If port 5000 is occupied, use
+`-p 5001:5000` and open http://localhost:5001.
+
+Set the maximum request size to 100 MiB:
+
+```bash
+docker run --rm --name silence-remover -p 5000:5000 -e MAX_UPLOAD_MB=100 silence-remover:local
+```
+
+Gunicorn uses one worker with a 300-second worker timeout.
+
+Download processed videos before stopping the container. Without mounted
+volumes, files inside it are removed when the container exits with `--rm`.
+
+Stop it from another terminal:
+
+```bash
+docker stop silence-remover
+```
