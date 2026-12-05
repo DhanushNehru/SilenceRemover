@@ -8,8 +8,8 @@ from app import compute_non_silent_intervals, detect_silences, parse_silence_out
 @pytest.mark.parametrize(
     "silences, total_duration, padding, expected_intervals",
     [
-        ([(0, 1), (2, 3)], 5, 0.5, [(0.5, 2.5), (2.5, 5)]),
-        ([(0, 2), (4, 5)], 6, 1, [(1, 5), (4, 6)]),
+        ([(0, 1), (2, 3)], 5, 0.5, [(0.5, 5)]),
+        ([(0, 2), (4, 5)], 6, 1, [(1, 6)]),
         ([], 4, 0.2, [(0, 4)]),
         ([(3, 5)], 5, 0.1, [(0, 3.1)]),
         ([(2, 3)], 5, 0.1, [(0, 2.1), (2.9, 5)]),
@@ -19,11 +19,11 @@ from app import compute_non_silent_intervals, detect_silences, parse_silence_out
             [(2, 3), (3, 4)],
             5,
             0.1,
-            [(0, 2.1), (2.9, 3.1), (3.9, 5)],
+            [(0, 2.1), (3.9, 5)],
         ),
 
         # Padding larger than silence duration
-        ([(2, 2.2)], 5, 0.5, [(0, 2.2), (2, 5)]),
+        ([(2, 2.2)], 5, 0.5, [(0, 5)]),
     ],
 )
 def test_compute_non_silent_intervals(

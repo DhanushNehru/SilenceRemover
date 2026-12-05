@@ -104,24 +104,18 @@ def compute_non_silent_intervals(silences, total_duration, padding=0.1):
 
     non_silent = []
 
-    # Before first silence
-    first_silence_start = silences[0][0]
-    if first_silence_start > 0:
-        end = min(first_silence_start + padding, silences[0][1])
-        non_silent.append((0, end))
-
-    # Between silences
-    for i in range(len(silences) - 1):
-        start = max(silences[i][1] - padding, silences[i][0])
-        end = min(silences[i + 1][0] + padding, silences[i + 1][1])
-        if start < end:
-            non_silent.append((start, end))
-
-    # After last silence
-    last_silence_end = silences[-1][1]
-    if last_silence_end < total_duration:
-        start = max(last_silence_end - padding, silences[-1][0])
-        non_silent.append((start, total_duration))
+    previous_end = 0
+    # Include the end of the video to handle the last gap like every other gap.
+    for silence_start, silence_end in [*silences, (total_duration, total_duration)]:
+        start = max(0, previous_end - padding)
+        end = min(total_duration, silence_start + padding)
+        if previous_end < silence_start and start < end:
+            if non_silent and start <= non_silent[-1][1]:
+                # Padded segments that overlap must only be played once.
+                non_silent[-1] = (non_silent[-1][0], end)
+            else:
+                non_silent.append((start, end))
+        previous_end = max(previous_end, silence_end)
 
     return non_silent
 
